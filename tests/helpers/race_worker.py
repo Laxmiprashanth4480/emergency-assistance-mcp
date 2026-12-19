@@ -1,25 +1,25 @@
 """One competing process for the concurrency tests (AC-15).
 
-    python race_worker.py DB_PATH STAFF_ID ACTION REQUEST_ID START_AT_EPOCH
+    python race_worker.py DB_PATH STAFF_ID ACTION REQUEST_ID
 
-Busy-waits until START_AT so that every worker fires at (nearly) the same instant, then
-performs one action through the service layer and prints a JSON outcome on stdout.
+Start barrier: the worker imports everything, prints READY, then blocks on stdin. The test
+releases all workers only after *every* worker has reported READY, so they genuinely
+overlap however slowly the OS starts processes. The worker then performs one action through
+the service layer and prints a JSON outcome.
 """
 
 import json
 import sys
-import time
 
 from emergency_assistance.errors import DomainError
 from emergency_assistance.service import AssistanceService
 
 
 def main() -> None:
-    db_path, staff_id, action, request_id, start_at = sys.argv[1:6]
+    db_path, staff_id, action, request_id = sys.argv[1:5]
     svc = AssistanceService(db_path)
-    ready_before_start = time.time() < float(start_at)
-    while time.time() < float(start_at):
-        pass
+    print("READY", flush=True)
+    sys.stdin.readline()  # barrier: wait for GO
     try:
         if action == "approve":
             svc.approve_request(staff_id, request_id)
@@ -32,8 +32,7 @@ def main() -> None:
         outcome = "OK"
     except DomainError as err:
         outcome = err.code.value
-    print(json.dumps({"request_id": request_id, "action": action, "outcome": outcome,
-                      "ready_before_start": ready_before_start}))
+    print(json.dumps({"request_id": request_id, "action": action, "outcome": outcome}), flush=True)
 
 
 if __name__ == "__main__":

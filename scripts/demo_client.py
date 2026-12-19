@@ -21,6 +21,7 @@ import asyncio
 import json
 import os
 import sys
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -48,9 +49,20 @@ async def call_as(staff_id: str, db_path: Path, tool: str, args: dict[str, Any] 
     return result.structured_content or {}
 
 
+def compact(value: Any) -> Any:
+    """Display only: render Money objects {cents, amount, currency} as "300.00 USD"."""
+    if isinstance(value, dict):
+        if set(value) == {"cents", "amount", "currency"}:
+            return f"{value['amount']} {value['currency']}"
+        return {k: compact(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [compact(v) for v in value]
+    return value
+
+
 def show(title: str, payload: Any) -> None:
     print(f"\n=== {title} ===")
-    print(json.dumps(payload, indent=2) if not isinstance(payload, str) else payload)
+    print(json.dumps(compact(payload), indent=2) if not isinstance(payload, str) else payload)
 
 
 async def main() -> None:
@@ -73,7 +85,7 @@ async def main() -> None:
             tools = (await session.list_tools()).tools
             me = (await session.call_tool("whoami", {})).structured_content
     show(f"Connected to {init.server_info.name} {init.server_info.version}; discovered {len(tools)} tools",
-         "\n".join(f"- {t.name}: {(t.description or '').split('.')[0]}" for t in tools))
+         "\n".join(f"- {t.name}: {textwrap.shorten(t.description or '', 100)}" for t in tools))
     show("whoami (case worker)", me)
 
     before = await call_as("cb_case_worker", db_path, "get_funding_summary", {"fund_id": "fund_cb_general"})

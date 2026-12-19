@@ -1,0 +1,1868 @@
+[
+  {
+    "name": "whoami",
+    "description": "Show the staff identity this server acts as: role, nonprofit and the actions it may perform.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "staff_id": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "CASE_WORKER",
+            "PROGRAM_MANAGER",
+            "FINANCE"
+          ],
+          "type": "string"
+        },
+        "nonprofit_id": {
+          "type": "string"
+        },
+        "nonprofit_name": {
+          "type": "string"
+        },
+        "allowed_actions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "staff_id",
+        "display_name",
+        "role",
+        "nonprofit_id",
+        "nonprofit_name",
+        "allowed_actions"
+      ],
+      "type": "object",
+      "title": "WhoAmI"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_participants",
+    "description": "List or search participants of your nonprofit (by name substring or exact id).",
+    "inputSchema": {
+      "properties": {
+        "search": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name substring or exact participant id."
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "participants": {
+          "items": {
+            "$ref": "#/$defs/Participant"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "participants"
+      ],
+      "type": "object",
+      "$defs": {
+        "Participant": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "display_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "display_name"
+          ],
+          "title": "Participant",
+          "type": "object"
+        }
+      },
+      "title": "ParticipantList"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_funds",
+    "description": "List your nonprofit's funds with allocation and currently available balance.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "funds": {
+          "items": {
+            "$ref": "#/$defs/FundBrief"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "funds"
+      ],
+      "type": "object",
+      "$defs": {
+        "FundBrief": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "allocation": {
+              "$ref": "#/$defs/Money"
+            },
+            "available": {
+              "$ref": "#/$defs/Money"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "allocation",
+            "available"
+          ],
+          "title": "FundBrief",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "title": "FundList"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "create_assistance_request",
+    "description": "Case workers only. Submit an assistance request for an existing participant against one of your nonprofit's funds. It starts PENDING and does not reserve money. Requests cannot be edited later. Pass an idempotency_key to make retries safe: the same key and payload returns the original request.",
+    "inputSchema": {
+      "properties": {
+        "participant_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "fund_id": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "purpose": {
+          "enum": [
+            "RENT",
+            "UTILITIES",
+            "TRANSPORTATION",
+            "OTHER"
+          ],
+          "type": "string"
+        },
+        "amount": {
+          "description": "Positive USD amount as a decimal string with at most 2 decimals, e.g. \"300.00\". Max 1000000.00.",
+          "pattern": "^[0-9]{1,7}(\\.[0-9]{1,2})?$",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Details. Required when purpose is OTHER."
+        },
+        "idempotency_key": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:\\-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Client-chosen key for safe retries."
+        }
+      },
+      "required": [
+        "participant_id",
+        "fund_id",
+        "purpose",
+        "amount"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/AssistanceRequest"
+        },
+        "idempotent_replay": {
+          "description": "True when an earlier call with the same idempotency_key already created this request.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "request",
+        "idempotent_replay"
+      ],
+      "type": "object",
+      "$defs": {
+        "AssistanceRequest": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "participant_name": {
+              "type": "string"
+            },
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "purpose": {
+              "enum": [
+                "RENT",
+                "UTILITIES",
+                "TRANSPORTATION",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decided_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decision_note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paid_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "participant_id",
+            "participant_name",
+            "fund_id",
+            "fund_name",
+            "purpose",
+            "description",
+            "amount",
+            "status",
+            "created_by",
+            "created_at",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "payment_id",
+            "paid_at"
+          ],
+          "title": "AssistanceRequest",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "title": "CreateRequestResult"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "approve_request",
+    "description": "Program managers only. Approve a PENDING request, atomically reserving its full amount against its fund. Fails with INSUFFICIENT_FUNDS if the fund's available balance is too low, and with INVALID_STATE_TRANSITION if the request is not PENDING (including when it is already approved).",
+    "inputSchema": {
+      "properties": {
+        "request_id": {
+          "description": "Assistance request id, e.g. req_...",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/AssistanceRequest"
+        },
+        "fund_summary": {
+          "$ref": "#/$defs/FundSummary"
+        }
+      },
+      "required": [
+        "request",
+        "fund_summary"
+      ],
+      "type": "object",
+      "$defs": {
+        "AssistanceRequest": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "participant_name": {
+              "type": "string"
+            },
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "purpose": {
+              "enum": [
+                "RENT",
+                "UTILITIES",
+                "TRANSPORTATION",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decided_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decision_note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paid_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "participant_id",
+            "participant_name",
+            "fund_id",
+            "fund_name",
+            "purpose",
+            "description",
+            "amount",
+            "status",
+            "created_by",
+            "created_at",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "payment_id",
+            "paid_at"
+          ],
+          "title": "AssistanceRequest",
+          "type": "object"
+        },
+        "FundSummary": {
+          "properties": {
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "allocation": {
+              "$ref": "#/$defs/Money"
+            },
+            "committed": {
+              "$ref": "#/$defs/Money",
+              "description": "Reserved by APPROVED requests, not yet paid."
+            },
+            "paid": {
+              "$ref": "#/$defs/Money",
+              "description": "Paid out on PAID requests."
+            },
+            "available": {
+              "$ref": "#/$defs/Money",
+              "description": "allocation - committed - paid. Never negative."
+            },
+            "pending_requested": {
+              "$ref": "#/$defs/Money",
+              "description": "Sum of PENDING requests. Informational only: not reserved."
+            }
+          },
+          "required": [
+            "fund_id",
+            "fund_name",
+            "allocation",
+            "committed",
+            "paid",
+            "available",
+            "pending_requested"
+          ],
+          "title": "FundSummary",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "title": "ApproveResult"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "reject_request",
+    "description": "Program managers only. Reject a PENDING request with a reason. Funding is unchanged.",
+    "inputSchema": {
+      "properties": {
+        "request_id": {
+          "description": "Assistance request id, e.g. req_...",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the request is rejected.",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/AssistanceRequest"
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "type": "object",
+      "$defs": {
+        "AssistanceRequest": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "participant_name": {
+              "type": "string"
+            },
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "purpose": {
+              "enum": [
+                "RENT",
+                "UTILITIES",
+                "TRANSPORTATION",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decided_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decision_note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paid_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "participant_id",
+            "participant_name",
+            "fund_id",
+            "fund_name",
+            "purpose",
+            "description",
+            "amount",
+            "status",
+            "created_by",
+            "created_at",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "payment_id",
+            "paid_at"
+          ],
+          "title": "AssistanceRequest",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "title": "RejectResult"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "record_payment",
+    "description": "Finance staff only. Record a simulated payment for the full amount of an APPROVED request. Moves the amount from committed to paid; available is unchanged. Succeeds at most once per request.",
+    "inputSchema": {
+      "properties": {
+        "request_id": {
+          "description": "Assistance request id, e.g. req_...",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "memo": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/AssistanceRequest"
+        },
+        "payment": {
+          "$ref": "#/$defs/Payment"
+        },
+        "fund_summary": {
+          "$ref": "#/$defs/FundSummary"
+        }
+      },
+      "required": [
+        "request",
+        "payment",
+        "fund_summary"
+      ],
+      "type": "object",
+      "$defs": {
+        "AssistanceRequest": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "participant_name": {
+              "type": "string"
+            },
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "purpose": {
+              "enum": [
+                "RENT",
+                "UTILITIES",
+                "TRANSPORTATION",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decided_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decision_note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paid_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "participant_id",
+            "participant_name",
+            "fund_id",
+            "fund_name",
+            "purpose",
+            "description",
+            "amount",
+            "status",
+            "created_by",
+            "created_at",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "payment_id",
+            "paid_at"
+          ],
+          "title": "AssistanceRequest",
+          "type": "object"
+        },
+        "FundSummary": {
+          "properties": {
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "allocation": {
+              "$ref": "#/$defs/Money"
+            },
+            "committed": {
+              "$ref": "#/$defs/Money",
+              "description": "Reserved by APPROVED requests, not yet paid."
+            },
+            "paid": {
+              "$ref": "#/$defs/Money",
+              "description": "Paid out on PAID requests."
+            },
+            "available": {
+              "$ref": "#/$defs/Money",
+              "description": "allocation - committed - paid. Never negative."
+            },
+            "pending_requested": {
+              "$ref": "#/$defs/Money",
+              "description": "Sum of PENDING requests. Informational only: not reserved."
+            }
+          },
+          "required": [
+            "fund_id",
+            "fund_name",
+            "allocation",
+            "committed",
+            "paid",
+            "available",
+            "pending_requested"
+          ],
+          "title": "FundSummary",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Payment": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "recorded_by": {
+              "type": "string"
+            },
+            "recorded_at": {
+              "type": "string"
+            },
+            "memo": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "simulated": {
+              "const": true,
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "request_id",
+            "amount",
+            "recorded_by",
+            "recorded_at",
+            "memo"
+          ],
+          "title": "Payment",
+          "type": "object"
+        }
+      },
+      "title": "PaymentResult"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_request",
+    "description": "Get one assistance request with its status history and payment (if paid).",
+    "inputSchema": {
+      "properties": {
+        "request_id": {
+          "description": "Assistance request id, e.g. req_...",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/AssistanceRequest"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/RequestEvent"
+          },
+          "type": "array"
+        },
+        "payment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Payment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "request",
+        "events",
+        "payment"
+      ],
+      "type": "object",
+      "$defs": {
+        "AssistanceRequest": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "participant_name": {
+              "type": "string"
+            },
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "purpose": {
+              "enum": [
+                "RENT",
+                "UTILITIES",
+                "TRANSPORTATION",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decided_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decision_note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paid_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "participant_id",
+            "participant_name",
+            "fund_id",
+            "fund_name",
+            "purpose",
+            "description",
+            "amount",
+            "status",
+            "created_by",
+            "created_at",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "payment_id",
+            "paid_at"
+          ],
+          "title": "AssistanceRequest",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Payment": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "recorded_by": {
+              "type": "string"
+            },
+            "recorded_at": {
+              "type": "string"
+            },
+            "memo": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "simulated": {
+              "const": true,
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "request_id",
+            "amount",
+            "recorded_by",
+            "recorded_at",
+            "memo"
+          ],
+          "title": "Payment",
+          "type": "object"
+        },
+        "RequestEvent": {
+          "properties": {
+            "from_status": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "APPROVED",
+                    "REJECTED",
+                    "PAID"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "to_status": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            "actor_staff_id": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "from_status",
+            "to_status",
+            "actor_staff_id",
+            "at",
+            "note"
+          ],
+          "title": "RequestEvent",
+          "type": "object"
+        }
+      },
+      "title": "RequestDetail"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_requests",
+    "description": "List your nonprofit's assistance requests, newest first, optionally filtered.",
+    "inputSchema": {
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fund_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "participant_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "requests": {
+          "items": {
+            "$ref": "#/$defs/AssistanceRequest"
+          },
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requests",
+        "total",
+        "limit",
+        "offset"
+      ],
+      "type": "object",
+      "$defs": {
+        "AssistanceRequest": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "participant_name": {
+              "type": "string"
+            },
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "purpose": {
+              "enum": [
+                "RENT",
+                "UTILITIES",
+                "TRANSPORTATION",
+                "OTHER"
+              ],
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "status": {
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "PAID"
+              ],
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "decided_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decided_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "decision_note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paid_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "participant_id",
+            "participant_name",
+            "fund_id",
+            "fund_name",
+            "purpose",
+            "description",
+            "amount",
+            "status",
+            "created_by",
+            "created_at",
+            "decided_by",
+            "decided_at",
+            "decision_note",
+            "payment_id",
+            "paid_at"
+          ],
+          "title": "AssistanceRequest",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "title": "RequestList"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_funding_summary",
+    "description": "Funding summary per fund and in total: allocation, committed (approved, unpaid), paid, available (= allocation - committed - paid) and pending_requested (informational).",
+    "inputSchema": {
+      "properties": {
+        "fund_id": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit to one fund."
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "nonprofit_id": {
+          "type": "string"
+        },
+        "funds": {
+          "items": {
+            "$ref": "#/$defs/FundSummary"
+          },
+          "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/FundingTotals"
+        }
+      },
+      "required": [
+        "nonprofit_id",
+        "funds",
+        "totals"
+      ],
+      "type": "object",
+      "$defs": {
+        "FundSummary": {
+          "properties": {
+            "fund_id": {
+              "type": "string"
+            },
+            "fund_name": {
+              "type": "string"
+            },
+            "allocation": {
+              "$ref": "#/$defs/Money"
+            },
+            "committed": {
+              "$ref": "#/$defs/Money",
+              "description": "Reserved by APPROVED requests, not yet paid."
+            },
+            "paid": {
+              "$ref": "#/$defs/Money",
+              "description": "Paid out on PAID requests."
+            },
+            "available": {
+              "$ref": "#/$defs/Money",
+              "description": "allocation - committed - paid. Never negative."
+            },
+            "pending_requested": {
+              "$ref": "#/$defs/Money",
+              "description": "Sum of PENDING requests. Informational only: not reserved."
+            }
+          },
+          "required": [
+            "fund_id",
+            "fund_name",
+            "allocation",
+            "committed",
+            "paid",
+            "available",
+            "pending_requested"
+          ],
+          "title": "FundSummary",
+          "type": "object"
+        },
+        "FundingTotals": {
+          "properties": {
+            "allocation": {
+              "$ref": "#/$defs/Money"
+            },
+            "committed": {
+              "$ref": "#/$defs/Money"
+            },
+            "paid": {
+              "$ref": "#/$defs/Money"
+            },
+            "available": {
+              "$ref": "#/$defs/Money"
+            },
+            "pending_requested": {
+              "$ref": "#/$defs/Money"
+            }
+          },
+          "required": [
+            "allocation",
+            "committed",
+            "paid",
+            "available",
+            "pending_requested"
+          ],
+          "title": "FundingTotals",
+          "type": "object"
+        },
+        "Money": {
+          "description": "Exact amount: `cents` is authoritative, `amount` is the same value as a decimal string.",
+          "properties": {
+            "cents": {
+              "description": "Exact amount in integer cents.",
+              "type": "integer"
+            },
+            "amount": {
+              "description": "Decimal string with two places, e.g. \"300.00\".",
+              "type": "string"
+            },
+            "currency": {
+              "const": "USD",
+              "default": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "cents",
+            "amount"
+          ],
+          "title": "Money",
+          "type": "object"
+        }
+      },
+      "title": "FundingSummary"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

@@ -8,7 +8,8 @@ from emergency_assistance.money import format_cents, parse_amount
 
 @pytest.mark.parametrize(
     ("text", "cents"),
-    [("300", 30000), ("300.1", 30010), ("300.10", 30010), ("0.01", 1), ("0.10", 10), ("1000000.00", 100_000_000), ("007.5", 750)],
+    [("300", 30000), ("300.1", 30010), ("300.10", 30010), ("0.01", 1), ("0.10", 10), ("1000000.00", 100_000_000), ("007.5", 750),
+     ("19.99", 1999), ("0.29", 29), ("4.35", 435)],  # float(x)*100 truncates these (1998, 28, 434)
 )
 def test_parse_valid_amounts_exactly(text, cents):
     assert parse_amount(text) == cents

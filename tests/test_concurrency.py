@@ -1,15 +1,14 @@
 """Competing writers in separate OS processes: NFR-2, FR-11, AC-15.
 
 In production each staff member's MCP client launches its own server process, and all of
-them share one SQLite file. These tests reproduce that: N processes are started, spin until
-a shared start instant, then race. Protection comes from `BEGIN IMMEDIATE` (writers are
+them share one SQLite file. These tests reproduce that: N processes are started, wait at a
+barrier until all are ready, then race. Protection comes from `BEGIN IMMEDIATE` (writers are
 serialized on the database write lock) plus the guarded single-statement approval.
 """
 
 import json
 import subprocess
 import sys
-import time
 from collections import Counter
 from pathlib import Path
 
@@ -24,27 +23,38 @@ WORKER = Path(__file__).parent / "helpers" / "race_worker.py"
 
 
 def race(db_path: Path, jobs: list[tuple[str, str, str]]) -> list[dict]:
-    """Run (staff_id, action, request_id) jobs in parallel processes; return their outcomes."""
-    start_at = time.time() + 3.0  # enough for every interpreter to start and import
+    """Run (staff_id, action, request_id) jobs in parallel processes; return their outcomes.
+
+    Barrier: every worker must print READY (fully imported, connection-ready) before any is
+    released, so the actions genuinely overlap regardless of process start-up time.
+    """
     procs = [
         subprocess.Popen(
-            [sys.executable, str(WORKER), str(db_path), staff, action, rid, repr(start_at)],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            [sys.executable, str(WORKER), str(db_path), staff, action, rid],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
         for staff, action, rid in jobs
     ]
-    results = []
-    for p in procs:
-        out, err = p.communicate(timeout=120)
-        assert p.returncode == 0, err
-        results.append(json.loads(out))
-    # Every worker must have been waiting at the line before the start: otherwise they did
-    # not actually overlap and the test would prove nothing.
-    assert all(r["ready_before_start"] for r in results), "a worker started late; race not exercised"
-    return results
+    try:
+        for p in procs:
+            line = p.stdout.readline().strip()
+            assert line == "READY", f"worker failed to start: {line!r} {p.stderr.read() if p.poll() is not None else ''}"
+        for p in procs:  # release everyone as close together as possible
+            p.stdin.write("GO\n")
+            p.stdin.flush()
+        results = []
+        for p in procs:
+            out, err = p.communicate(timeout=120)
+            assert p.returncode == 0, err
+            results.append(json.loads(out))
+        return results
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
 
 
-@pytest.mark.parametrize("round_", range(3))
+@pytest.mark.parametrize("round_", range(5))
 def test_ac15_competing_approvals_never_overspend(tmp_path, round_):
     from emergency_assistance.reset_db import reset_database
 
