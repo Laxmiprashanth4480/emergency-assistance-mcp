@@ -121,7 +121,7 @@ answers to the open questions (fund restrictions, allocation changes, separation
 
 ## Time spent
 
-About **1 hour 5 minutes** of active, AI-assisted work in one session (19:05–20:10 IST,
+About **1 hour** of active, AI-assisted work in one session (19:05–20:05 IST,
 2026-12-19), within the 3-hour limit. This covers reading the brief, the spec, the
 implementation, the tests, debugging the race harness, the mutation check and the
 documentation. [AI_WORKFLOW.md](docs/AI_WORKFLOW.md) describes how the work was split
