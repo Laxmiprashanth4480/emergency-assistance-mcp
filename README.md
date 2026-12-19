@@ -36,14 +36,14 @@ python -m venv .venv
 # Run the server over stdio as one fixture identity (normally an MCP client launches this)
 EA_STAFF_ID=cb_case_worker .venv/bin/python -m emergency_assistance
 
-# Tests (about 75 s; the e2e and concurrency tests start real processes)
+# Tests (about 60-80 s; the e2e and concurrency tests start real processes)
 .venv/bin/python -m pytest -v
-.venv/bin/python -m pytest -m "not e2e and not concurrency"   # fast subset, about 5 s
+.venv/bin/python -m pytest -m "not e2e and not concurrency"   # fast subset, about 10 s
 
 # End-to-end demo over MCP: discover -> create (CW) -> approve (PM) -> pay (FIN) -> summary
 .venv/bin/python scripts/demo_client.py
 
-# Optional: prove the tests catch real bugs (injects 8 bugs, about 3 min)
+# Optional: prove the tests catch real bugs (injects 8 bugs, about 2 min)
 .venv/bin/python scripts/mutation_check.py
 ```
 
@@ -121,7 +121,7 @@ answers to the open questions (fund restrictions, allocation changes, separation
 
 ## Time spent
 
-About 1 hour 45 minutes of active, AI-assisted work in one session (19:05–20:50 IST,
+About **1 hour 5 minutes** of active, AI-assisted work in one session (19:05–20:10 IST,
 2026-12-19), within the 3-hour limit. This covers reading the brief, the spec, the
 implementation, the tests, debugging the race harness, the mutation check and the
 documentation. [AI_WORKFLOW.md](docs/AI_WORKFLOW.md) describes how the work was split
