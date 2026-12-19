@@ -121,11 +121,21 @@ answers to the open questions (fund restrictions, allocation changes, separation
 
 ## Time spent
 
-About **1 hour** of active, AI-assisted work in one session (19:05–20:05 IST,
-2026-12-19), within the 3-hour limit. This covers reading the brief, the spec, the
-implementation, the tests, debugging the race harness, the mutation check and the
-documentation. [AI_WORKFLOW.md](docs/AI_WORKFLOW.md) describes how the work was split
-between the candidate and the AI.
+About **2 hours 10 minutes** in total (19:05–21:15 IST, 2026-12-19), within the 3-hour
+limit. All of it was AI-assisted. The phase boundaries match the commit timestamps in the git
+history.
+
+| Phase | Time | What was done |
+|---|---|---|
+| Understanding and design | 19:05–19:21 (~15 min) | Read the brief; checked the MCP SDK 2.4 API; wrote and committed the specification |
+| Implementation | 19:21–19:33 (~12 min) | Money, schema, auth, service layer, MCP binding, seed/reset, demo client |
+| Testing and verification | 19:33–19:47 (~15 min) | 143 tests; mutation check; diagnosing and fixing the flaky race harness |
+| Documentation | 19:47–20:01 (~15 min) | Spec v1.1 revisions, traceability, AI workflow, README; fresh-clone verification |
+| Publishing and CI | 20:01–20:35 (~35 min) | GitHub repository, CI on Ubuntu and Windows (green), local end-to-end and failure-scenario testing over MCP |
+| Review | 20:35–21:15 (~40 min) | Reviewed the deliverables against the submission checklist |
+
+[AI_WORKFLOW.md](docs/AI_WORKFLOW.md) describes how the work was split between the
+candidate and the AI.
 
 ## Layout
 
