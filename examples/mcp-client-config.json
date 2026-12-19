@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "assistance-case-worker": {
+      "command": "/ABSOLUTE/PATH/TO/emergency-assistance-mcp/.venv/bin/python",
+      "args": ["-m", "emergency_assistance"],
+      "env": {
+        "EA_STAFF_ID": "cb_case_worker",
+        "EA_DB_PATH": "/ABSOLUTE/PATH/TO/emergency-assistance-mcp/data/assistance.db"
+      }
+    },
+    "assistance-program-manager": {
+      "command": "/ABSOLUTE/PATH/TO/emergency-assistance-mcp/.venv/bin/python",
+      "args": ["-m", "emergency_assistance"],
+      "env": {
+        "EA_STAFF_ID": "cb_program_manager",
+        "EA_DB_PATH": "/ABSOLUTE/PATH/TO/emergency-assistance-mcp/data/assistance.db"
+      }
+    },
+    "assistance-finance": {
+      "command": "/ABSOLUTE/PATH/TO/emergency-assistance-mcp/.venv/bin/python",
+      "args": ["-m", "emergency_assistance"],
+      "env": {
+        "EA_STAFF_ID": "cb_finance",
+        "EA_DB_PATH": "/ABSOLUTE/PATH/TO/emergency-assistance-mcp/data/assistance.db"
+      }
+    }
+  }
+}

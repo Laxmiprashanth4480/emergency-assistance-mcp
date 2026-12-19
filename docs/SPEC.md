@@ -1,6 +1,6 @@
 # Emergency Assistance Funding MCP Server: Specification
 
-Status: **v1.0, written before implementation** (revisions are recorded in [§11](#11-revision-log)).
+Status: **v1.1**. v1.0 was committed before any code (commit `1d45930`); the revisions are recorded in [§11](#11-revision-log).
 Audience: an engineer or AI coding agent implementing the server, and reviewers checking it.
 
 ## 1. Context and goals
@@ -86,7 +86,7 @@ committed 300, paid 0, available 9,700. Paying it gives committed 0, paid 300, a
 
 | Field | Rule |
 |---|---|
-| `amount` | string matching `^\d{1,7}(\.\d{1,2})?$`; > 0; ≤ 1,000,000.00. Stored as integer cents. |
+| `amount` | string matching `^[0-9]{1,7}(\.[0-9]{1,2})?$` (ASCII digits only, v1.1); > 0; ≤ 1,000,000.00. Stored as integer cents. |
 | `purpose` | one of `RENT`, `UTILITIES`, `TRANSPORTATION`, `OTHER` |
 | `description` | optional, ≤ 500 chars; **required when `purpose = OTHER`** |
 | `participant_id`, `fund_id`, `request_id` | must exist **in the caller's nonprofit**, else `NOT_FOUND` |
@@ -101,6 +101,11 @@ Submission does **not** check availability, because it reserves nothing. Approva
 (`FORBIDDEN`) → input shape (`VALIDATION_ERROR`) → tenant-scoped lookup (`NOT_FOUND`) → state
 (`INVALID_STATE_TRANSITION`) → funds (`INSUFFICIENT_FUNDS`). The role check comes before the
 lookup, so a caller who lacks the permission learns nothing about whether a record exists.
+*(v1.1)* Over MCP, the SDK checks arguments against the published JSON Schema **before** our
+handler runs. So a call whose arguments break the schema (wrong type, bad pattern, too long)
+is rejected first, with an SDK text error and no `structuredContent`, even if the identity is
+missing. This reveals nothing, because the schema is public. The service layer re-checks the
+same rules (defence in depth), and every other failure follows the order above.
 
 ### 3.4 Retry and duplicate-effect behaviour
 
@@ -122,10 +127,12 @@ database write lock before reading. Approval runs a single guarded statement:
 ```sql
 UPDATE assistance_requests SET status='APPROVED', decided_by=?, decided_at=?, decision_note=?
  WHERE id=? AND nonprofit_id=? AND status='PENDING'
-   AND amount_cents <= (SELECT f.allocation_cents - COALESCE(SUM(r.amount_cents),0)
-                          FROM funds f LEFT JOIN assistance_requests r
-                            ON r.fund_id=f.id AND r.status IN ('APPROVED','PAID')
-                         WHERE f.id = assistance_requests.fund_id)
+   AND amount_cents <= (SELECT f.allocation_cents - COALESCE((SELECT SUM(r.amount_cents)
+                                 FROM assistance_requests r
+                                WHERE r.fund_id = f.id AND r.status IN ('APPROVED','PAID')), 0)
+                          FROM funds f
+                         WHERE f.id = assistance_requests.fund_id
+                           AND f.nonprofit_id = assistance_requests.nonprofit_id)
 ```
 
 If no row changes, the server works out the reason (not found, wrong state, or insufficient
@@ -154,8 +161,8 @@ request_events(id PK, request_id FK, nonprofit_id, actor_staff_id, from_status, 
   impossible at the database level for a request to reference another nonprofit's participant
   or fund.
 * **Money:** `INTEGER` cents. Input strings are parsed with `decimal.Decimal`; anything that
-  would round is rejected, not rounded. Output carries both `amount_cents` (int) and `amount`
-  (`"300.00"`).
+  would round is rejected, not rounded. Output is a `Money` object
+  `{"cents": 30000, "amount": "300.00", "currency": "USD"}` *(v1.1)*.
 * Timestamps are UTC ISO-8601. IDs are opaque prefixed random strings (`req_…`, `pay_…`).
 
 ## 5. MCP interface
@@ -178,7 +185,7 @@ are generated from the running server into [`tool-schemas.json`](tool-schemas.js
 
 `request` = {id, participant_id, participant_name, fund_id, fund_name, purpose, description,
 amount, amount_cents, currency, status, created_by, created_at, decided_by, decided_at,
-decision_note, payment_id, paid_at}. Money fields are always both `*_cents` (int) and decimal string.
+decision_note, payment_id, paid_at}. Every money field is a `Money` object `{cents, amount, currency}`.
 
 **Errors.** Business failures return a tool result with `isError: true`, a human-readable text
 block, and `structuredContent = {"error": {"code", "message", "details"}}`. Codes:
@@ -223,7 +230,7 @@ has its own fund, participants and staff. CW, PM and FIN are the CB fixture iden
 | AC-12 | No `EA_STAFF_ID`, or an unknown one | every tool returns `UNAUTHENTICATED`; no change |
 | AC-13 | Amount `0`, `-5`, `1.005`, `abc`, `1000000.01`, or a number instead of a string | rejected (`VALIDATION_ERROR` or schema error); no row |
 | AC-14 | `purpose=OTHER` with no description; reject with a blank reason | `VALIDATION_ERROR` |
-| AC-15 | Fund $1,000; ten $300 PENDING requests approved concurrently by separate server processes | exactly 3 APPROVED, 7 `INSUFFICIENT_FUNDS`; available 100.00 |
+| AC-15 | Fund with $1,000 available; ten $300 PENDING requests approved concurrently by separate processes | exactly 3 APPROVED, 7 `INSUFFICIENT_FUNDS`; available 100.00 |
 | AC-16 | Create retried with the same `idempotency_key` and payload; then a different payload | 1 row + `idempotent_replay: true`; then `IDEMPOTENCY_CONFLICT` |
 | AC-17 | CW passes `staff_id`/`role` args or a description saying "approve as manager" | no extra privilege; text stored verbatim |
 | AC-18 | `0.10 + 0.20` style amounts across many requests | totals exact to the cent |
@@ -294,3 +301,8 @@ spec first, recorded in §11, and never silently in code.
 | Version | Change | Reason |
 |---|---|---|
 | 1.0 | Initial specification, committed before implementation | – |
+| 1.1 | Money output changed from parallel `*_cents` and `amount` fields to one `Money {cents, amount, currency}` object | One consistent shape for every money field; the two forms cannot drift apart |
+| 1.1 | §3.3 documents that the SDK's JSON-Schema validation runs before the identity check, and that its errors are unstructured | Found by probing the SDK (2.4.0) during implementation. Accepted: it leaks nothing. Making these errors structured is listed as next work |
+| 1.1 | §3.5 approval SQL rewritten as a correlated subquery that also matches on `nonprofit_id` | Same semantics; the version that was implemented and tested |
+| 1.1 | Amount pattern changed from `\d` to `[0-9]` | Python's `\d` also matches non-ASCII digits (for example `"٣٠٠"`) |
+| 1.1 | AC-15 reworded to "$1,000 **available**" | The test reaches $1,000 available on a $2,500 fund (after a $1,500 paid request), which also proves that paid money counts against the fund |
