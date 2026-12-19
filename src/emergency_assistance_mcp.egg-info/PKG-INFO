@@ -1,9 +1,0 @@
-Metadata-Version: 2.4
-Name: emergency-assistance-mcp
-Version: 1.0.0
-Summary: Headless MCP server for nonprofit emergency-assistance funding requests (take-home exercise).
-Requires-Python: >=3.11
-Description-Content-Type: text/markdown
-Requires-Dist: mcp==2.4.0
-Provides-Extra: dev
-Requires-Dist: pytest==9.2.0; extra == "dev"

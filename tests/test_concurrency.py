@@ -28,7 +28,7 @@ def race(db_path: Path, jobs: list[tuple[str, str, str]]) -> list[dict]:
     start_at = time.time() + 3.0  # enough for every interpreter to start and import
     procs = [
         subprocess.Popen(
-            [sys.executable, "-I", str(WORKER), str(db_path), staff, action, rid, repr(start_at)],
+            [sys.executable, str(WORKER), str(db_path), staff, action, rid, repr(start_at)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
         for staff, action, rid in jobs
