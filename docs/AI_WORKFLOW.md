@@ -92,7 +92,11 @@ input, and the spec was corrected in v1.1.
 **Prompt excerpt (brief):** *"Explain how competing approvals are handled and how you verified
 that protection … Report actual results, including failed or unrun checks."*
 
-**Context:** the first full run passed every test: 137 passed, 4 skipped. A suite that has
+**Context:** the first full run passed every test: 137 passed, 4 skipped. *(The 4 skips were
+not untested behaviour. The role-matrix test generated all 12 role × action pairs and skipped
+the 4 allowed ones, because the workflow tests already cover those. The matrix was then
+changed to generate only the 8 forbidden pairs, so the current suite runs 143 tests with 0
+skipped; see [TEST_RESULTS.md](TEST_RESULTS.md).)* A suite that has
 never failed has not shown it can catch anything. So Claude wrote
 [scripts/mutation_check.py](../scripts/mutation_check.py). It injects 8 realistic bugs one at
 a time, for example a naive approval that reads the balance and then writes, a missing balance
