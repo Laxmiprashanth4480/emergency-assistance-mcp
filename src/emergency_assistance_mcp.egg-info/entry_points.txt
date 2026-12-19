@@ -1,0 +1,3 @@
+[console_scripts]
+ea-mcp-server = emergency_assistance.__main__:main
+ea-reset-db = emergency_assistance.reset_db:main

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "emergency-assistance-mcp"
+version = "1.0.0"
+description = "Headless MCP server for nonprofit emergency-assistance funding requests (take-home exercise)."
+readme = "README.md"
+requires-python = ">=3.11"
+# Runtime pins. The full transitive lock is in requirements.lock.
+dependencies = ["mcp==2.4.0"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[project.scripts]
+ea-mcp-server = "emergency_assistance.__main__:main"
+ea-reset-db = "emergency_assistance.reset_db:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "e2e: spawns real MCP server processes over stdio",
+    "concurrency: spawns competing OS processes",
+]
