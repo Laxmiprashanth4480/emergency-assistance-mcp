@@ -25,10 +25,6 @@ histories are omitted, as the brief allows.
   installing from `requirements.lock`. It ran all tests and the demo. Both jobs passed.
 - **Reviewed the deliverables against the brief's submission checklist.** I mapped each
   required item to the file that satisfies it.
-- **Reviewed this document critically.** I asked for third-person "the AI did everything"
-  wording to be replaced. I asked for every concrete claim to be re-verified against the
-  repository: the commit order, the `mcp` version, test counts and names, timings, and the
-  links. This version is the result.
 - **Published it myself.** I created the GitHub repository; the code was pushed only after that.
 
 ## Example 1: requirements analysis and specification
