@@ -47,8 +47,8 @@ brief leaves open. Each one is recorded in SPEC §10 as an assumption:
   does not leak.
 - **Amounts are decimal strings**, never JSON numbers, so no float enters the money path.
 
-**Evidence:** the spec was committed (`1d45930`, 19:21) before the first code commit
-(`5aef8f9`, 19:33). Each AC row has a named test in [TRACEABILITY.md](TRACEABILITY.md).
+**Evidence:** the spec was committed (`1d45930`) before the first code commit (`5aef8f9`), as
+the git history shows. Each AC row has a named test in [TRACEABILITY.md](TRACEABILITY.md).
 
 **Correction:** spec v1.0 said the identity check runs before input validation on every path.
 Probing the real SDK (example 2) showed that the SDK's schema validation runs first. The spec
