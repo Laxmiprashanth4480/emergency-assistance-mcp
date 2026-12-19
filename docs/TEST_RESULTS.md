@@ -30,7 +30,7 @@ Commands are exactly those in the README.
 * **Concurrency harness flake (fixed).** The first harness started workers at a fixed time
   (+3 s). On Windows it failed **2 of 4** repeated runs with `a worker started late; race not
   exercised`. The business assertions never failed. It was replaced with a READY/GO barrier;
-  details in [AI_WORKFLOW.md §3](AI_WORKFLOW.md).
+  details in [AI_WORKFLOW.md, example 3](AI_WORKFLOW.md#example-3-debugging-and-verification).
 * **Mutation M7 false kill.** Before that fix, the identity mutant was "caught" by the flaky
   race test. After the fix it is caught by `test_ac12_…[ghost]`.
 * **Detection rate of the race test against a naive implementation (M1):** 8 of 12 rounds

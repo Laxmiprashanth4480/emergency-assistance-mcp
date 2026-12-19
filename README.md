@@ -81,7 +81,7 @@ defines one server entry per staff identity.
   barrier, for example ten $300 approvals against $1,000. The result is always exactly 3
   approved, 7 `INSUFFICIENT_FUNDS`, and $100.00 left. The test is run for 5 rounds. A
   deliberately naive mutant (read the balance, then write) fails this test in about 2 of 3
-  rounds ([AI_WORKFLOW §3](docs/AI_WORKFLOW.md)).
+  rounds ([AI_WORKFLOW, example 3](docs/AI_WORKFLOW.md#example-3-debugging-and-verification)).
 * **Balances are derived** from request states, not stored counters. Paid requests keep
   counting against the fund. Payments also have `UNIQUE(request_id)` as a database-level
   guard against a second payment.
